@@ -5,7 +5,8 @@ project(dksc VERSION 0.1.0 LANGUAGES C CXX)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(DKSC_BUILD_SHARED "Build dksc as a shared library" OFF)
-option(DKSC_BUILD_TESTS "Build dksc tests" ON)
+option(DKSC_BUILD_TESTS "Build dksc tests" OFF)
+option(DKSC_INSTALL "Generate install rules" OFF)
 
 set(DKSC_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src")
 set(DKSC_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/include")
@@ -82,4 +83,37 @@ endif()
 if(DKSC_BUILD_TESTS)
   enable_testing()
   add_subdirectory(test)
+endif()
+
+if(DKSC_INSTALL)
+  include(GNUInstallDirs)
+  include(CMakePackageConfigHelpers)
+
+  install(TARGETS dksc EXPORT dkscTargets
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+  )
+  install(DIRECTORY include/dksc DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+  install(EXPORT dkscTargets
+    FILE dkscTargets.cmake
+    NAMESPACE dksc::
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/dksc
+  )
+
+  configure_package_config_file(
+    cmake/dkscConfig.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/dkscConfig.cmake"
+    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/dksc
+  )
+  write_basic_package_version_file(
+    "${CMAKE_CURRENT_BINARY_DIR}/dkscConfigVersion.cmake"
+    VERSION ${PROJECT_VERSION}
+    COMPATIBILITY SameMajorVersion
+  )
+  install(FILES
+    "${CMAKE_CURRENT_BINARY_DIR}/dkscConfig.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/dkscConfigVersion.cmake"
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/dksc
+  )
 endif()
