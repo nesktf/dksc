@@ -126,12 +126,12 @@ DKSC_API void dkscCompileRequestDefaults(DkscCompileRequest* request) {
 }
 
 DKSC_API DkscResult dkscCompilerCreate(DkscCompilerMaker const* maker, DkscCompiler* outCompiler) {
-  if (outCompiler)
-    *outCompiler = nullptr;
-  if (!maker || !outCompiler)
+  if (!maker || !outCompiler) {
     return DkscResult_BadInput;
-  if (maker->flags != 0)
+  }
+  if (maker->flags != 0) {
     return DkscResult_BadFlags;
+  }
 
   dksc::detail::MemAlloc alloc{maker->allocator};
   try {
@@ -244,12 +244,14 @@ DKSC_API DkscResult dkscCompile(DkscCompiler comp, DkscCompileRequest const* req
       &result, request->stage, image_storage, image.size(), static_cast<size_t>(header.control_sz),
       static_cast<size_t>(header.control_sz), static_cast<size_t>(header.code_sz));
     if (!shader) {
+      comp->alloc.deallocate(image_storage, DKSC_SHADER_ALIGN);
       return result;
     }
 
     if (outDiagnostics) {
       auto res = collector.make_diagnostics(outDiagnostics);
       if (res != DkscResult_Success) {
+        dksc::detail::MemAlloc::destroy(shader);
         return res;
       }
     }

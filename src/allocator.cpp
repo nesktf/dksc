@@ -2,7 +2,7 @@
 
 namespace dksc::detail {
 
-MemAlloc::MemAlloc(const DkscAllocator& callbacks) noexcept {
+MemAlloc::MemAlloc(const DkscAllocator& callbacks) noexcept : _callbacks() {
   if (callbacks.cbAlloc && callbacks.cbFree) {
     _callbacks = callbacks;
   }

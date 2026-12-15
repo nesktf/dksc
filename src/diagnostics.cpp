@@ -11,9 +11,7 @@ struct Diagnostics {
     }
 
     for (size_t i = 0; i < count; i++) {
-      if (diags[i].message) {
-        alloc.deallocate(const_cast<char*>(diags[i].message), alignof(char));
-      }
+      alloc.deallocate(const_cast<char*>(diags[i].message), alignof(char));
     }
     alloc.deallocate(diags, alignof(DkscDiagnostic));
   }
