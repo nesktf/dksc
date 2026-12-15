@@ -19,64 +19,6 @@ struct glsl_context;
 
 namespace dksc::detail {
 
-template<typename Fn>
-class DeferFn {
-public:
-  template<typename Func>
-  constexpr DeferFn(Func&& func) : _func(std::forward<Func>(func)), _engaged(true) {}
-
-  ~DeferFn() noexcept { invoke(); }
-
-  DeferFn(DeferFn&&) = delete;
-  DeferFn(const DeferFn&) = delete;
-  DeferFn& operator=(DeferFn&&) = delete;
-  DeferFn& operator=(const DeferFn&) = delete;
-
-public:
-  constexpr void invoke() noexcept {
-    if (_engaged) {
-      _func();
-    }
-    _engaged = false;
-  }
-
-  constexpr void operator()() noexcept { invoke(); }
-
-  constexpr void disengage() noexcept { _engaged = false; }
-
-private:
-  Fn _func;
-  bool _engaged;
-};
-
-template<typename T>
-class Ref {
-public:
-  Ref(T& obj) noexcept : _ptr(std::addressof(obj)) {}
-
-public:
-  T* get() const { return _ptr; }
-
-public:
-  T& operator*() const {
-    kawa_assert(_ptr);
-    return *_ptr;
-  }
-
-  T* operator->() const {
-    kawa_assert(_ptr);
-    return _ptr;
-  }
-
-  operator T&() const { return **this; }
-
-private:
-  T* _ptr;
-};
-
-template<typename T>
-using NullRef = T*;
-
 class MemAlloc {
 public:
   template<typename T>
@@ -92,7 +34,7 @@ public:
     using rebind = Adaptor<U>;
 
   public:
-    Adaptor(const MemAlloc& alloc) : _alloc(alloc) {}
+    Adaptor(const MemAlloc& alloc) : _alloc(&alloc) {}
 
     Adaptor(const Adaptor&) noexcept = default;
     Adaptor(Adaptor&&) noexcept = default;
@@ -100,7 +42,7 @@ public:
     Adaptor& operator=(Adaptor&&) noexcept = default;
 
     template<typename U, typename = std::enable_if_t<!std::is_same_v<T, U>>>
-    Adaptor(const rebind<U>& other) noexcept : _alloc(other.alloc()) {}
+    Adaptor(const rebind<U>& other) noexcept : _alloc(&other.alloc()) {}
 
   public:
     T* allocate(size_t n) {
@@ -129,7 +71,7 @@ public:
     bool operator!=(const Adaptor& other) const noexcept { return !(*this == other); }
 
   private:
-    Ref<const MemAlloc> _alloc;
+    const MemAlloc* _alloc;
   };
 
 public:
