@@ -20,6 +20,7 @@ add_executable(dksc_tests
   cpp_wrapper_tests.cpp
   fixture_tests.cpp
   parallel_tests.cpp
+  reflection_tests.cpp
   test_helpers.cpp
 )
 target_compile_features(dksc_tests PRIVATE cxx_std_20)

@@ -170,6 +170,26 @@ TEST_CASE("invalid API arguments are rejected", "[api]") {
   dkscCompilerDestroy(nullptr);
   dkscShaderDestroy(nullptr);
   dkscDiagnosticsDestroy(nullptr);
+  CHECK(dkscShaderGetMetadata(nullptr) == nullptr);
+  CHECK(dkscShaderGetReflection(nullptr) == nullptr);
+  CHECK(dkscReflectionGetTypeCount(nullptr) == 0);
+  CHECK(dkscReflectionGetTypes(nullptr) == nullptr);
+  CHECK(dkscReflectionGetStructFieldCount(nullptr) == 0);
+  CHECK(dkscReflectionGetStructFields(nullptr) == nullptr);
+  CHECK(dkscReflectionGetInputCount(nullptr) == 0);
+  CHECK(dkscReflectionGetInputs(nullptr) == nullptr);
+  CHECK(dkscReflectionGetOutputCount(nullptr) == 0);
+  CHECK(dkscReflectionGetOutputs(nullptr) == nullptr);
+  CHECK(dkscReflectionGetUniformBufferCount(nullptr) == 0);
+  CHECK(dkscReflectionGetUniformBuffers(nullptr) == nullptr);
+  CHECK(dkscReflectionGetStorageBufferCount(nullptr) == 0);
+  CHECK(dkscReflectionGetStorageBuffers(nullptr) == nullptr);
+  CHECK(dkscReflectionGetSamplerCount(nullptr) == 0);
+  CHECK(dkscReflectionGetSamplers(nullptr) == nullptr);
+  CHECK(dkscReflectionGetImageCount(nullptr) == 0);
+  CHECK(dkscReflectionGetImages(nullptr) == nullptr);
+  CHECK(dkscReflectionGetSystemValueCount(nullptr) == 0);
+  CHECK(dkscReflectionGetSystemValues(nullptr) == nullptr);
 }
 
 TEST_CASE("a shader outlives its compiler session", "[api]") {
@@ -207,6 +227,16 @@ TEST_CASE("a shader outlives its compiler session", "[api]") {
   CHECK(reinterpret_cast<uintptr_t>(image) % 256 == 0);
   CHECK(std::memcmp(image, "DKSH", 4) == 0);
   CHECK(dkscShaderGetStage(shader) == DkscStage_Vertex);
+
+  REQUIRE(dkscShaderGetMetadata(shader) != nullptr);
+  CHECK(dkscShaderGetMetadata(shader)->numGprs > 0);
+  DkscReflection reflection = dkscShaderGetReflection(shader);
+  REQUIRE(reflection != nullptr);
+  REQUIRE(dkscReflectionGetInputCount(reflection) == 1);
+  const DkscReflectionVariable* inputs = dkscReflectionGetInputs(reflection);
+  REQUIRE(inputs != nullptr);
+  CHECK(std::strcmp(inputs[0].name, "aPosition") == 0);
+  CHECK(inputs[0].location == 0);
 
   dkscDiagnosticsDestroy(diagnostics);
   dkscShaderDestroy(shader);
@@ -349,7 +379,7 @@ TEST_CASE("custom allocator owns returned objects and handles failures", "[alloc
     CHECK(tracker.allocations == tracker.frees);
   }
 
-  for (int failBefore = 0; failBefore < 8; failBefore++) {
+  for (int failBefore = 0; failBefore < 64; failBefore++) {
     AllocationTracker tracker;
     tracker.failBefore = failBefore;
     DkscCompilerMaker maker = tracking_maker(&tracker);

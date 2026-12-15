@@ -35,6 +35,8 @@ TEST_CASE("C++ wrapper compiles shaders through the C API", "[cpp]") {
   CHECK(diagnostics.isValid());
   CHECK(diagnostics.getCount() == 0);
   CHECK(diagnostics.getData() == nullptr);
+  CHECK(shader.getMetadata() != nullptr);
+  CHECK(shader.getReflection());
 
   const auto [image, imageSize] = shader.getDkshImage();
   REQUIRE(imageSize == expected.size());
@@ -84,6 +86,8 @@ TEST_CASE("C++ wrapper handles failures and ownership", "[cpp]") {
   CHECK(defaultShader.getDkshImage().data == nullptr);
   CHECK(defaultShader.getDkshControl().data == nullptr);
   CHECK(defaultShader.getDkshCode().data == nullptr);
+  CHECK(defaultShader.getMetadata() == nullptr);
+  CHECK_FALSE(defaultShader.getReflection());
   (void)rawShader;
 
   compiler = std::move(movedCompiler);

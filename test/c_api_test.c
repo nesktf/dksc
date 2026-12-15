@@ -39,6 +39,24 @@ int main(void) {
   if (!control || !code || control != image || controlSize + codeSize != imageSize)
     return 4;
 
+  const DkscShaderMetadata* metadata = dkscShaderGetMetadata(shader);
+  DkscReflection reflection = dkscShaderGetReflection(shader);
+  if (!metadata || metadata->numGprs == 0 || !reflection) {
+    return 5;
+  }
+  if (dkscReflectionGetInputCount(reflection) != 1) {
+    return 6;
+  }
+
+  const DkscReflectionVariable* inputs = dkscReflectionGetInputs(reflection);
+  if (!inputs || !inputs[0].name || strcmp(inputs[0].name, "aPosition") != 0 ||
+      inputs[0].location != 0) {
+    return 7;
+  }
+  if (dkscReflectionGetTypeCount(reflection) == 0) {
+    return 8;
+  }
+
   dkscDiagnosticsDestroy(diagnostics);
   dkscShaderDestroy(shader);
   dkscCompilerDestroy(compiler);
