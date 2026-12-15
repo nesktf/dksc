@@ -1,3 +1,6 @@
+#ifndef DKSC_HPP
+#define DKSC_HPP
+
 #include "dksc.h"
 
 #include <cstddef>
@@ -8,6 +11,79 @@ namespace dksc {
 class Compiler;
 class Shader;
 class Diagnostics;
+
+/* Non-owning view over reflection data owned by a dksc::Shader. */
+class Reflection {
+public:
+  Reflection() noexcept : _refl{nullptr} {}
+
+  explicit Reflection(DkscReflection obj) noexcept : _refl{obj} {}
+
+  explicit operator bool() const noexcept { return _refl != nullptr; }
+
+  bool isValid() const noexcept { return _refl != nullptr; }
+
+  DkscReflection getHandle() const noexcept { return _refl; }
+
+  size_t getTypeCount() const noexcept { return dkscReflectionGetTypeCount(_refl); }
+
+  const DkscTypeInfo* getTypes() const noexcept { return dkscReflectionGetTypes(_refl); }
+
+  size_t getStructFieldCount() const noexcept { return dkscReflectionGetStructFieldCount(_refl); }
+
+  const DkscStructField* getStructFields() const noexcept {
+    return dkscReflectionGetStructFields(_refl);
+  }
+
+  size_t getInputCount() const noexcept { return dkscReflectionGetInputCount(_refl); }
+
+  const DkscReflectionVariable* getInputs() const noexcept {
+    return dkscReflectionGetInputs(_refl);
+  }
+
+  size_t getOutputCount() const noexcept { return dkscReflectionGetOutputCount(_refl); }
+
+  const DkscReflectionVariable* getOutputs() const noexcept {
+    return dkscReflectionGetOutputs(_refl);
+  }
+
+  size_t getUniformBufferCount() const noexcept {
+    return dkscReflectionGetUniformBufferCount(_refl);
+  }
+
+  const DkscReflectionBuffer* getUniformBuffers() const noexcept {
+    return dkscReflectionGetUniformBuffers(_refl);
+  }
+
+  size_t getStorageBufferCount() const noexcept {
+    return dkscReflectionGetStorageBufferCount(_refl);
+  }
+
+  const DkscReflectionBuffer* getStorageBuffers() const noexcept {
+    return dkscReflectionGetStorageBuffers(_refl);
+  }
+
+  size_t getSamplerCount() const noexcept { return dkscReflectionGetSamplerCount(_refl); }
+
+  const DkscReflectionBinding* getSamplers() const noexcept {
+    return dkscReflectionGetSamplers(_refl);
+  }
+
+  size_t getImageCount() const noexcept { return dkscReflectionGetImageCount(_refl); }
+
+  const DkscReflectionBinding* getImages() const noexcept {
+    return dkscReflectionGetImages(_refl);
+  }
+
+  size_t getSystemValueCount() const noexcept { return dkscReflectionGetSystemValueCount(_refl); }
+
+  const DkscSystemValue* getSystemValues() const noexcept {
+    return dkscReflectionGetSystemValues(_refl);
+  }
+
+private:
+  DkscReflection _refl;
+};
 
 struct ShaderData {
   const void* data;
@@ -48,6 +124,12 @@ public:
   }
 
   DkscStage getStage() const noexcept { return dkscShaderGetStage(_shad); }
+
+  /* Borrowed from this shader; null for an invalid shader. */
+  const DkscShaderMetadata* getMetadata() const noexcept { return dkscShaderGetMetadata(_shad); }
+
+  /* Borrowed view; valid for as long as this shader is alive. */
+  Reflection getReflection() const noexcept { return Reflection{dkscShaderGetReflection(_shad)}; }
 
   ShaderData getDkshImage() const noexcept {
     ShaderData data{};
@@ -263,3 +345,5 @@ public:
 };
 
 } // namespace dksc
+
+#endif /* DKSC_HPP */
