@@ -24,6 +24,7 @@ add_library(${PROJECT_NAME} ${DKSC_LIBRARY_TYPE}
   "${DKSC_SOURCE_DIR}/allocator.cpp"
   "${DKSC_SOURCE_DIR}/compiler.cpp"
   "${DKSC_SOURCE_DIR}/diagnostics.cpp"
+  "${DKSC_SOURCE_DIR}/reflection.cpp"
 )
 
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_20)
@@ -33,6 +34,12 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
   CXX_EXTENSIONS OFF
 )
 target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic)
+set_source_files_properties("${DKSC_SOURCE_DIR}/reflection.cpp"
+  PROPERTIES COMPILE_OPTIONS "-Wno-pedantic"
+)
+set_source_files_properties("${DKSC_SOURCE_DIR}/reflection.cpp"
+  PROPERTIES COMPILE_DEFINITIONS "NDEBUG"
+)
 
 target_include_directories(${PROJECT_NAME}
   PUBLIC
