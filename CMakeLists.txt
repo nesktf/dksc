@@ -116,4 +116,8 @@ if(DKSC_INSTALL)
     "${CMAKE_CURRENT_BINARY_DIR}/dkscConfigVersion.cmake"
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/dksc
   )
+
+  install(FILES third_party/uam/LICENSE
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/dksc
+  )
 endif()
