@@ -2,6 +2,12 @@
 
 namespace dksc::detail {
 
+MemAlloc::MemAlloc(const DkscAllocator& callbacks) noexcept {
+  if (callbacks.cbAlloc && callbacks.cbFree) {
+    _callbacks = callbacks;
+  }
+}
+
 DkscResult MemAlloc::allocate(size_t alignment, size_t size, void** out) const noexcept {
   if (!out) {
     return DkscResult_BadInput;

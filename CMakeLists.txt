@@ -21,10 +21,15 @@ endif()
 add_library(${PROJECT_NAME} ${DKSC_LIBRARY_TYPE}
   "${DKSC_SOURCE_DIR}/allocator.cpp"
   "${DKSC_SOURCE_DIR}/compiler.cpp"
+  "${DKSC_SOURCE_DIR}/diagnostics.cpp"
 )
 
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_20)
-set_target_properties(${PROJECT_NAME} PROPERTIES CXX_EXTENSIONS OFF)
+set_target_properties(${PROJECT_NAME} PROPERTIES
+  LINKER_LANGUAGE CXX
+  CXX_STANDARD 20
+  CXX_EXTENSIONS OFF
+)
 target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic)
 
 target_include_directories(${PROJECT_NAME}

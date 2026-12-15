@@ -1,13 +1,15 @@
 #pragma once
 
 #define DKSC_UNUSED(_thing) (void)_thing
+#define DKSC_UNREACHABLE()  __builtin_unreachable()
 #define dksc_assert(_thing) assert(_thing)
+
+#define DKSC_SHADER_ALIGN 256
 
 #define DKSC__INTERNAL
 #include "dksc/dksc.h"
 
 #include <cassert>
-#include <mutex>
 #include <new>
 #include <string>
 #include <utility>
@@ -90,9 +92,15 @@ public:
     using rebind = Adaptor<U>;
 
   public:
-    Adaptor(MemAlloc& alloc) : _alloc(alloc) {}
+    Adaptor(const MemAlloc& alloc) : _alloc(alloc) {}
 
     Adaptor(const Adaptor&) noexcept = default;
+    Adaptor(Adaptor&&) noexcept = default;
+    Adaptor& operator=(const Adaptor&) noexcept = default;
+    Adaptor& operator=(Adaptor&&) noexcept = default;
+
+    template<typename U, typename = std::enable_if_t<!std::is_same_v<T, U>>>
+    Adaptor(const rebind<U>& other) noexcept : _alloc(other.alloc()) {}
 
   public:
     T* allocate(size_t n) {
@@ -113,7 +121,7 @@ public:
     }
 
   public:
-    MemAlloc& alloc() const noexcept { return *_alloc; }
+    const MemAlloc& alloc() const noexcept { return *_alloc; }
 
   public:
     bool operator==(const Adaptor& other) const noexcept { return alloc() == other.alloc(); }
@@ -121,17 +129,53 @@ public:
     bool operator!=(const Adaptor& other) const noexcept { return !(*this == other); }
 
   private:
-    Ref<MemAlloc> _alloc;
+    Ref<const MemAlloc> _alloc;
   };
 
 public:
   MemAlloc() noexcept : _callbacks() {}
 
-  MemAlloc(const DkscAllocator& callbacks) noexcept : _callbacks(callbacks) {}
+  MemAlloc(const DkscAllocator& callbacks) noexcept;
 
 public:
   DkscResult allocate(size_t alignment, size_t size, void** out) const noexcept;
   void deallocate(void* ptr, size_t alignment) const noexcept;
+
+public:
+  template<typename T>
+  auto make_adaptor() const {
+    return Adaptor<T>{*this};
+  }
+
+  template<typename T, typename... Args>
+  T* construct(DkscResult* res, Args&&... args) const {
+    void* p = nullptr;
+    const auto r = allocate(alignof(T), sizeof(T), &p);
+    if (r != DkscResult_Success) {
+      if (res) {
+        *res = r;
+      }
+      return nullptr;
+    }
+    try {
+      return new (p) T(*this, std::forward<Args>(args)...);
+    } catch (...) {
+      deallocate(p, alignof(T));
+      if (res) {
+        *res = DkscResult_Fail;
+      }
+      return nullptr;
+    }
+  }
+
+  template<typename T>
+  static void destroy(T* ptr) noexcept {
+    if (ptr) {
+      auto alloc = ptr->alloc;
+      ptr->~T();
+      alloc.deallocate(ptr, alignof(T));
+    }
+  }
 
 public:
   bool operator==(const MemAlloc& other) const noexcept;
@@ -145,50 +189,29 @@ private:
 template<typename T>
 using Vec = std::vector<T, MemAlloc::Adaptor<T>>;
 
-template<typename T>
-using String = std::basic_string<char, std::char_traits<char>, MemAlloc::Adaptor<T>>;
+using String = std::basic_string<char, std::char_traits<char>, MemAlloc::Adaptor<char>>;
 
-struct Compiler {
-  Compiler(const MemAlloc& alloc_, glsl_context* context_) noexcept :
-      alloc(alloc_), compile_mutex(), context(context_) {}
+class DiagnosticCollector {
+public:
+  struct Entry {
+    String mesage;
+    DkscDiagnosticSeverity severity;
+  };
 
-  ~Compiler();
+public:
+  DiagnosticCollector(const dksc::detail::MemAlloc& alloc) :
+      _entries(alloc.make_adaptor<Entry>()) {}
 
-  Compiler(const Compiler&) = delete;
-  Compiler(Compiler&&) = delete;
-  Compiler& operator=(const Compiler&) = delete;
-  Compiler& operator=(Compiler&&) = delete;
+public:
+  void add(DkscDiagnosticSeverity severity, std::string_view msg);
+  DkscResult make_diagnostics(DkscDiagnostics* out) const;
 
-  MemAlloc alloc;
-  std::mutex compile_mutex;
-  glsl_context* context;
-};
+  void add_warning(std::string_view msg) { add(DkscDiagnosticSeverity_Warning, msg); }
 
-struct Shader {
-  Shader(const MemAlloc& alloc_, DkscStage stage_) : alloc(alloc_), stage(stage_) {}
+  void add_error(std::string_view msg) { add(DkscDiagnosticSeverity_Error, msg); }
 
-  ~Shader();
-
-  Shader(const Shader&) = delete;
-  Shader(Shader&&) = delete;
-  Shader& operator=(const Shader&) = delete;
-  Shader& operator=(Shader&&) = delete;
-
-  MemAlloc alloc;
-  DkscStage stage;
-};
-
-struct Diagnostics {
-  Diagnostics(const MemAlloc& alloc_) : alloc(alloc_) {}
-
-  ~Diagnostics();
-
-  Diagnostics(const Diagnostics&) = delete;
-  Diagnostics(Diagnostics&&) = delete;
-  Diagnostics& operator=(const Diagnostics&) = delete;
-  Diagnostics& operator=(Diagnostics&&) = delete;
-
-  MemAlloc alloc;
+private:
+  Vec<Entry> _entries;
 };
 
 } // namespace dksc::detail

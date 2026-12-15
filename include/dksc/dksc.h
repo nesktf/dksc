@@ -98,6 +98,16 @@ typedef struct DkscCompileRequest {
   size_t sourceSize;
 } DkscCompileRequest;
 
+typedef enum DkscDiagnosticSeverity {
+  DkscDiagnosticSeverity_Warning = 0,
+  DkscDiagnosticSeverity_Error = 1,
+} DkscDiagnosticSeverity;
+
+typedef struct DkscDiagnostic {
+  DkscDiagnosticSeverity severity;
+  char const* message;
+} DkscDiagnostic;
+
 DKSC_DECL_HANDLE(Compiler);
 DKSC_DECL_HANDLE(Shader);
 DKSC_DECL_HANDLE(Diagnostics);
@@ -105,16 +115,20 @@ DKSC_DECL_HANDLE(Diagnostics);
 DKSC_API void dkscCompilerMakerDefaults(DkscCompilerMaker* maker);
 DKSC_API void dkscCompileRequestDefaults(DkscCompileRequest* request);
 
-DKSC_API DkscResult dkscCompilerCreate(DkscCompilerMaker const* maker, DkscCompiler** outCompiler);
-DKSC_API void dkscCompilerDestroy(DkscCompiler* obj);
-DKSC_API DkscResult dkscCompile(DkscCompiler* obj, DkscCompileRequest const* request,
-                                DkscShader** outShader, DkscDiagnostics** outDiagnostics);
+DKSC_API DkscResult dkscCompilerCreate(DkscCompilerMaker const* maker, DkscCompiler* outCompiler);
+DKSC_API void dkscCompilerDestroy(DkscCompiler comp);
+DKSC_API DkscResult dkscCompile(DkscCompiler comp, DkscCompileRequest const* request,
+                                DkscShader* outShader, DkscDiagnostics* outDiagnostics);
 
-DKSC_API DkscStage dkscShaderGetStage(DkscShader const* obj);
-DKSC_API void const* dkscShaderGetDkshImage(DkscShader const* obj, size_t* outSize);
-DKSC_API void const* dkscShaderGetDkshControl(DkscShader const* obj, size_t* outSize);
-DKSC_API void const* dkscShaderGetDkshCode(DkscShader const* obj, size_t* outSize);
-DKSC_API void dkscShaderDestroy(DkscShader* obj);
+DKSC_API DkscStage dkscShaderGetStage(DkscShader shad);
+DKSC_API void const* dkscShaderGetDkshImage(DkscShader shad, size_t* outSize);
+DKSC_API void const* dkscShaderGetDkshControl(DkscShader shad, size_t* outSize);
+DKSC_API void const* dkscShaderGetDkshCode(DkscShader shad, size_t* outSize);
+DKSC_API void dkscShaderDestroy(DkscShader shad);
+
+DKSC_API size_t dkscDiagnosticsGetCount(DkscDiagnostics diag);
+DKSC_API DkscDiagnostic const* dkscDiagnosticsGetData(DkscDiagnostics diag);
+DKSC_API void dkscDiagnosticsDestroy(DkscDiagnostics diag);
 
 #ifdef __cplusplus
 } /* extern "C" */

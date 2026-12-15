@@ -1,22 +1,304 @@
 #include "dksc_internal.hpp"
 
+#include "uam/compiler_iface.h"
+#include "uam/dksh.h"
+#include "uam/glsl_frontend.h"
+
+#include <cstring>
+#include <mutex>
+
+namespace {
+
+using dksc::detail::DiagnosticCollector;
+using dksc::detail::String;
+using dksc::detail::Vec;
+
+void glsl_diagnostic_callback(void* userdata, GlslDiagnosticSeverity severity,
+                              const char* message) {
+  if (!message) {
+    return;
+  }
+  if (auto* col = static_cast<DiagnosticCollector*>(userdata)) {
+    col->add(severity == glsl_diagnostic_error ? DkscDiagnosticSeverity_Error
+                                               : DkscDiagnosticSeverity_Warning,
+             message);
+  }
+}
+
+bool to_pipeline_stage(DkscStage stage, pipeline_stage* out) noexcept {
+  switch (stage) {
+    case DkscStage_Vertex:
+      *out = pipeline_stage_vertex;
+      return true;
+    case DkscStage_TessCtrl:
+      *out = pipeline_stage_tess_ctrl;
+      return true;
+    case DkscStage_TessEval:
+      *out = pipeline_stage_tess_eval;
+      return true;
+    case DkscStage_Geometry:
+      *out = pipeline_stage_geometry;
+      return true;
+    case DkscStage_Fragment:
+      *out = pipeline_stage_fragment;
+      return true;
+    case DkscStage_Compute:
+      *out = pipeline_stage_compute;
+      return true;
+    default:
+      return false;
+  }
+}
+
+} // namespace
+
 namespace dksc::detail {
 
-Compiler::~Compiler() {}
+struct Compiler {
+  Compiler(const MemAlloc& alloc_, glsl_context* context_) noexcept :
+      alloc(alloc_), compile_mutex(), context(context_) {}
+
+  ~Compiler() {
+    if (context) {
+      glsl_context_destroy(context);
+    }
+  }
+
+  Compiler(const Compiler&) = delete;
+  Compiler(Compiler&&) = delete;
+  Compiler& operator=(const Compiler&) = delete;
+  Compiler& operator=(Compiler&&) = delete;
+
+  MemAlloc alloc;
+  std::mutex compile_mutex;
+  glsl_context* context;
+};
+
+struct Shader {
+  Shader(const MemAlloc& alloc_, DkscStage stage_, void* image_, size_t image_size_,
+         size_t control_size_, size_t code_offset_, size_t code_size_) :
+      alloc(alloc_), stage(stage_), image(image_), image_size(image_size_),
+      control_size(control_size_), code_offset(code_offset_), code_size(code_size_) {}
+
+  ~Shader() {
+    if (image) {
+      alloc.deallocate(image, DKSC_SHADER_ALIGN);
+    }
+  }
+
+  Shader(const Shader&) = delete;
+  Shader(Shader&&) = delete;
+  Shader& operator=(const Shader&) = delete;
+  Shader& operator=(Shader&&) = delete;
+
+  MemAlloc alloc;
+  DkscStage stage;
+  void* image;
+  size_t image_size;
+  size_t control_size;
+  size_t code_offset;
+  size_t code_size;
+};
 
 } // namespace dksc::detail
 
 extern "C" {
 
-DKSC_API void dkscCompilerMakerDefaults(DkscCompilerMaker* maker) {}
+DKSC_API void dkscCompilerMakerDefaults(DkscCompilerMaker* maker) {
+  if (!maker) {
+    return;
+  }
+  maker->allocator.userData = nullptr;
+  maker->allocator.cbAlloc = nullptr;
+  maker->allocator.cbFree = nullptr;
+  maker->flags = 0;
+}
 
-DKSC_API void dkscCompileRequestDefaults(DkscCompileRequest* request) {}
+DKSC_API void dkscCompileRequestDefaults(DkscCompileRequest* request) {
+  if (!request) {
+    return;
+  }
+  request->stage = DkscStage_Vertex;
+  request->flags = 0;
+  request->language = DkscSourceLanguage_Glsl;
+  request->source = nullptr;
+  request->sourceSize = 0;
+}
 
-DKSC_API DkscResult dkscCompilerCreate(DkscCompilerMaker const* maker,
-                                       DkscCompiler** outCompiler) {}
+DKSC_API DkscResult dkscCompilerCreate(DkscCompilerMaker const* maker, DkscCompiler* outCompiler) {
+  if (outCompiler)
+    *outCompiler = nullptr;
+  if (!maker || !outCompiler)
+    return DkscResult_BadInput;
+  if (maker->flags != 0)
+    return DkscResult_BadFlags;
 
-DKSC_API void dkscCompilerDestroy(DkscCompiler* obj) {}
+  dksc::detail::MemAlloc alloc{maker->allocator};
+  try {
+    auto* context = glsl_context_create();
+    if (!context) {
+      return DkscResult_OutOfMemory;
+    }
 
-DKSC_API DkscResult dkscCompile(DkscCompiler* obj, DkscCompileRequest const* request,
-                                DkscShader** outShader, DkscDiagnostics** outDiagnostics) {}
+    DkscResult res = DkscResult_Success;
+    auto* compiler = alloc.construct<dksc::detail::Compiler>(&res, context);
+    if (!compiler) {
+      glsl_context_destroy(context);
+      return res;
+    }
+
+    *outCompiler = compiler;
+    return DkscResult_Success;
+  } catch (const std::bad_alloc&) {
+    return DkscResult_OutOfMemory;
+  } catch (...) {
+    return DkscResult_Fail;
+  }
+}
+
+DKSC_API void dkscCompilerDestroy(DkscCompiler comp) {
+  dksc::detail::MemAlloc::destroy(comp);
+}
+
+DKSC_API DkscResult dkscCompile(DkscCompiler comp, DkscCompileRequest const* request,
+                                DkscShader* outShader, DkscDiagnostics* outDiagnostics) {
+  if (!comp || !outShader || !request) {
+    return DkscResult_BadInput;
+  }
+  if (request->flags != 0) {
+    return DkscResult_BadFlags;
+  }
+  if (!request->source) {
+    return DkscResult_BadInput;
+  }
+  if (request->language != DkscSourceLanguage_Glsl) {
+    return DkscResult_Unsupported;
+  }
+
+  pipeline_stage stage;
+  if (!to_pipeline_stage(request->stage, &stage)) {
+    return DkscResult_BadInput;
+  }
+  try {
+    DiagnosticCollector collector(comp->alloc);
+    String source(request->source, request->sourceSize, comp->alloc.make_adaptor<char>());
+    std::vector<uint8_t> image;
+    bool compiled = false;
+
+    {
+      std::lock_guard<std::mutex> lock(comp->compile_mutex);
+      DekoCompiler compiler(stage, comp->context, glsl_diagnostic_callback, &collector);
+      compiled = compiler.CompileGlsl(source.c_str());
+      if (compiled) {
+        compiled = compiler.BuildDksh(image);
+        if (!compiled) {
+          collector.add_error("Failed to generate shader image");
+        }
+      }
+    }
+
+    if (!compiled) {
+      if (outDiagnostics) {
+        auto res = collector.make_diagnostics(outDiagnostics);
+        if (res != DkscResult_Success) {
+          return res;
+        }
+      }
+      return DkscResult_Fail;
+    }
+
+    if (image.size() < sizeof(DkshHeader)) {
+      collector.add_error("Compiler produced an invalid DKSH image");
+      compiled = false;
+    } else {
+      DkshHeader header;
+      std::memcpy(&header, image.data(), sizeof(header));
+      if (header.magic != DKSH_MAGIC || header.header_sz != sizeof(DkshHeader) ||
+          header.control_sz % DKSC_SHADER_ALIGN != 0 || header.code_sz % DKSC_SHADER_ALIGN != 0 ||
+          static_cast<size_t>(header.control_sz) + header.code_sz != image.size()) {
+        collector.add_error("Compiler produced an invalid DKSH header");
+        compiled = false;
+      }
+    }
+
+    if (!compiled) {
+      if (outDiagnostics) {
+        auto res = collector.make_diagnostics(outDiagnostics);
+        if (res != DkscResult_Success) {
+          return res;
+        }
+      }
+      return DkscResult_Fail;
+    }
+    DkshHeader header{};
+    std::memcpy(&header, image.data(), sizeof(header));
+
+    void* image_storage = nullptr;
+    DkscResult result = comp->alloc.allocate(DKSC_SHADER_ALIGN, image.size(), &image_storage);
+    if (result != DkscResult_Success) {
+      return result;
+    }
+    std::memcpy(image_storage, image.data(), image.size());
+
+    auto shader = comp->alloc.construct<dksc::detail::Shader>(
+      &result, request->stage, image_storage, image.size(), static_cast<size_t>(header.control_sz),
+      static_cast<size_t>(header.control_sz), static_cast<size_t>(header.code_sz));
+    if (!shader) {
+      return result;
+    }
+
+    if (outDiagnostics) {
+      auto res = collector.make_diagnostics(outDiagnostics);
+      if (res != DkscResult_Success) {
+        return res;
+      }
+    }
+
+    *outShader = shader;
+    return DkscResult_Success;
+  } catch (const std::bad_alloc&) {
+    return DkscResult_OutOfMemory;
+  } catch (...) {
+    return DkscResult_Fail;
+  }
+}
+
+DKSC_API DkscStage dkscShaderGetStage(DkscShader shad) {
+  return shad ? shad->stage : DkscStage_Vertex;
+}
+
+DKSC_API void const* dkscShaderGetDkshImage(DkscShader shad, size_t* outSize) {
+  if (shad) {
+    if (outSize) {
+      *outSize = shad->image_size;
+    }
+    return shad->image;
+  }
+  return nullptr;
+}
+
+DKSC_API void const* dkscShaderGetDkshControl(DkscShader shad, size_t* outSize) {
+  if (shad) {
+    if (outSize) {
+      *outSize = shad->control_size;
+    }
+    return shad->image;
+  }
+  return nullptr;
+}
+
+DKSC_API void const* dkscShaderGetDkshCode(DkscShader shad, size_t* outSize) {
+  if (shad) {
+    if (outSize) {
+      *outSize = shad->code_size;
+    }
+    return static_cast<uint8_t const*>(shad->image) + shad->code_offset;
+  }
+  return nullptr;
+}
+
+DKSC_API void dkscShaderDestroy(DkscShader shad) {
+  dksc::detail::MemAlloc::destroy(shad);
+}
+
 } // extern "C"
