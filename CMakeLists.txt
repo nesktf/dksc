@@ -128,3 +128,5 @@ if(DKSC_INSTALL)
     DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/dksc
   )
 endif()
+
+add_library(dksc::dksc ALIAS dksc)
