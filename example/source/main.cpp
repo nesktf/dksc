@@ -26,6 +26,7 @@
 #include <glm/vec3.hpp>
 
 #include "rika_texture.h"
+#include "reflection_dump.h"
 
 namespace
 {
@@ -567,6 +568,10 @@ int main(int argc, char* argv[])
 
     u64 compileTimeNs = armTicksToNs(armGetSystemTick() - start);
     printf("Runtime compilation succeeded in %.2f ms\n", double(compileTimeNs) / 1000000.0);
+    printf("\n");
+    print_shader_reflection("Vertex", vertexShader);
+    printf("\n");
+    print_shader_reflection("Fragment", fragmentShader);
     printf("\nPress (A) to start the spinning cube. Press (+) to exit once it starts.\n");
     consoleUpdate(nullptr);
     bool startCube = wait_for_button(HidNpadButton_A);
