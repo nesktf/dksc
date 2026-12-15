@@ -1,11 +1,14 @@
 #include "dksc_internal.hpp"
 
+#include "reflection_internal.hpp"
+
 #include "uam/compiler_iface.h"
 #include "uam/dksh.h"
 #include "uam/glsl_frontend.h"
 
 #include <cstring>
 #include <mutex>
+#include <new>
 
 namespace {
 
@@ -50,6 +53,30 @@ bool to_pipeline_stage(DkscStage stage, pipeline_stage* out) noexcept {
   }
 }
 
+struct ReflectionCaptureState {
+  explicit ReflectionCaptureState(const dksc::detail::MemAlloc& alloc) :
+      model(alloc), result(DkscResult_Success) {}
+
+  dksc::detail::ReflectionModel model;
+  DkscResult result;
+};
+
+void capture_reflection_callback(void* userdata, glsl_program program, pipeline_stage stage) {
+  auto* state = static_cast<ReflectionCaptureState*>(userdata);
+  if (!state) {
+    return;
+  }
+
+  try {
+    dksc::detail::capture_glsl_reflection(program, stage, state->model);
+    state->result = DkscResult_Success;
+  } catch (const std::bad_alloc&) {
+    state->result = DkscResult_OutOfMemory;
+  } catch (...) {
+    state->result = DkscResult_Fail;
+  }
+}
+
 } // namespace
 
 namespace dksc::detail {
@@ -76,11 +103,16 @@ struct Compiler {
 
 struct Shader {
   Shader(const MemAlloc& alloc_, DkscStage stage_, void* image_, size_t image_size_,
-         size_t control_size_, size_t code_offset_, size_t code_size_) :
+         size_t control_size_, size_t code_offset_, size_t code_size_,
+         DkscShaderMetadata metadata_, DkscReflection reflection_) :
       alloc(alloc_), stage(stage_), image(image_), image_size(image_size_),
-      control_size(control_size_), code_offset(code_offset_), code_size(code_size_) {}
+      control_size(control_size_), code_offset(code_offset_), code_size(code_size_),
+      metadata(metadata_), reflection(reflection_) {}
 
   ~Shader() {
+    if (reflection) {
+      destroy_reflection(reflection);
+    }
     if (image) {
       alloc.deallocate(image, DKSC_SHADER_ALIGN);
     }
@@ -98,6 +130,8 @@ struct Shader {
   size_t control_size;
   size_t code_offset;
   size_t code_size;
+  DkscShaderMetadata metadata;
+  DkscReflection reflection;
 };
 
 } // namespace dksc::detail
@@ -184,17 +218,34 @@ DKSC_API DkscResult dkscCompile(DkscCompiler comp, DkscCompileRequest const* req
     String source(request->source, request->sourceSize, comp->alloc.make_adaptor<char>());
     std::vector<uint8_t> image;
     bool compiled = false;
+    DkscResult reflectionResult = DkscResult_Success;
+    DkscShaderMetadata metadata{};
+    ReflectionCaptureState captureState(comp->alloc);
 
     {
       std::lock_guard<std::mutex> lock(comp->compile_mutex);
-      DekoCompiler compiler(stage, comp->context, glsl_diagnostic_callback, &collector);
+      DekoCompiler compiler(stage, comp->context, glsl_diagnostic_callback, &collector, 3,
+                            capture_reflection_callback, &captureState);
       compiled = compiler.CompileGlsl(source.c_str());
+      if (compiled && captureState.result != DkscResult_Success) {
+        reflectionResult = captureState.result;
+        compiled = false;
+        if (reflectionResult != DkscResult_OutOfMemory) {
+          collector.add_error("Failed to extract shader reflection metadata");
+        }
+      }
       if (compiled) {
         compiled = compiler.BuildDksh(image);
         if (!compiled) {
           collector.add_error("Failed to generate shader image");
+        } else {
+          metadata = dksc::detail::build_shader_metadata(compiler, request->stage);
         }
       }
+    }
+
+    if (reflectionResult == DkscResult_OutOfMemory) {
+      return reflectionResult;
     }
 
     if (!compiled) {
@@ -240,10 +291,19 @@ DKSC_API DkscResult dkscCompile(DkscCompiler comp, DkscCompileRequest const* req
     }
     std::memcpy(image_storage, image.data(), image.size());
 
+    DkscReflection reflection = nullptr;
+    result = dksc::detail::make_reflection(comp->alloc, captureState.model, &reflection);
+    if (result != DkscResult_Success) {
+      comp->alloc.deallocate(image_storage, DKSC_SHADER_ALIGN);
+      return result;
+    }
+
     auto shader = comp->alloc.construct<dksc::detail::Shader>(
       &result, request->stage, image_storage, image.size(), static_cast<size_t>(header.control_sz),
-      static_cast<size_t>(header.control_sz), static_cast<size_t>(header.code_sz));
+      static_cast<size_t>(header.control_sz), static_cast<size_t>(header.code_sz), metadata,
+      reflection);
     if (!shader) {
+      dksc::detail::destroy_reflection(reflection);
       comp->alloc.deallocate(image_storage, DKSC_SHADER_ALIGN);
       return result;
     }
@@ -267,6 +327,14 @@ DKSC_API DkscResult dkscCompile(DkscCompiler comp, DkscCompileRequest const* req
 
 DKSC_API DkscStage dkscShaderGetStage(DkscShader shad) {
   return shad ? shad->stage : DkscStage_Vertex;
+}
+
+DKSC_API const DkscShaderMetadata* dkscShaderGetMetadata(DkscShader shad) {
+  return shad ? &shad->metadata : nullptr;
+}
+
+DKSC_API DkscReflection dkscShaderGetReflection(DkscShader shad) {
+  return shad ? shad->reflection : nullptr;
 }
 
 DKSC_API void const* dkscShaderGetDkshImage(DkscShader shad, size_t* outSize) {
