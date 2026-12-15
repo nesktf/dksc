@@ -1,3 +1,4 @@
+/* dksc: modified from upstream UAM/Mesa; see third_party/uam/README.dksc.md. */
 /**************************************************************************
  *
  * Copyright 2008 VMware, Inc.
@@ -126,19 +127,11 @@ debug_print_blob(const char *name, const void *blob, unsigned size)
 static boolean
 debug_get_option_should_print(void)
 {
-   static boolean first = TRUE;
-   static boolean value = FALSE;
-
-   if (!first)
-      return value;
-
-   /* Oh hey this will call into this function,
-    * but its cool since we set first to false
-    */
-   first = FALSE;
-   value = debug_get_bool_option("GALLIUM_PRINT_OPTIONS", FALSE);
-   /* XXX should we print this option? Currently it wont */
-   return value;
+   /* dksc: os_get_option returns NULL in this standalone compiler, so the
+    * option can never be enabled.  The original lazy cache performed an
+    * unsynchronized write to process-global state on first use, which is a
+    * data race when several compiler sessions run concurrently. */
+   return FALSE;
 }
 
 

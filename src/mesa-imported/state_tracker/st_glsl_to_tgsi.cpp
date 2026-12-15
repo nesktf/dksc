@@ -1,3 +1,4 @@
+/* dksc: modified from upstream UAM/Mesa; see third_party/uam/README.dksc.md. */
 /*
  * Copyright (C) 2005-2007  Brian Paul   All Rights Reserved.
  * Copyright (C) 2008  VMware, Inc.   All Rights Reserved.
@@ -336,6 +337,7 @@ public:
    bool image_wr[PIPE_MAX_SHADER_IMAGES];
    bool indirect_addr_consts;
    int wpos_transform_const;
+   int in_array;
 
    bool native_integers;
    bool have_sqrt;
@@ -3268,8 +3270,7 @@ glsl_to_tgsi_visitor::visit(ir_constant *ir)
    gl_constant_value *values = (gl_constant_value *) stack_vals;
    GLenum gl_type = GL_NONE;
    unsigned int i, elements;
-   static int in_array = 0;
-   gl_register_file file = in_array ? PROGRAM_CONSTANT : PROGRAM_IMMEDIATE;
+   gl_register_file file = this->in_array ? PROGRAM_CONSTANT : PROGRAM_IMMEDIATE;
 
    /* Unfortunately, 4 floats is all we can get into
     * _mesa_add_typed_unnamed_constant.  So, make a temp to store an
@@ -3319,7 +3320,7 @@ glsl_to_tgsi_visitor::visit(ir_constant *ir)
          }
       }
       this->result = temp_base;
-      in_array--;
+      this->in_array--;
       return;
    }
 
@@ -4750,6 +4751,7 @@ glsl_to_tgsi_visitor::glsl_to_tgsi_visitor()
    images_used = 0;
    indirect_addr_consts = false;
    wpos_transform_const = -1;
+   in_array = 0;
    native_integers = false;
    mem_ctx = ralloc_context(NULL);
    ctx = NULL;

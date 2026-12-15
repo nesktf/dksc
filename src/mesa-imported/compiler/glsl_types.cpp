@@ -1,3 +1,4 @@
+/* dksc: modified from upstream UAM/Mesa; see third_party/uam/README.dksc.md. */
 /*
  * Copyright © 2009 Intel Corporation
  *
@@ -636,14 +637,15 @@ glsl_type::get_instance(unsigned base_type, unsigned rows, unsigned columns,
                                          t->name, (void *)t);
       }
 
-      assert(((glsl_type *) entry->data)->base_type == base_type);
-      assert(((glsl_type *) entry->data)->vector_elements == rows);
-      assert(((glsl_type *) entry->data)->matrix_columns == columns);
-      assert(((glsl_type *) entry->data)->explicit_stride == explicit_stride);
+      const glsl_type *result = (const glsl_type *) entry->data;
+      assert(result->base_type == base_type);
+      assert(result->vector_elements == rows);
+      assert(result->matrix_columns == columns);
+      assert(result->explicit_stride == explicit_stride);
 
       mtx_unlock(&glsl_type::hash_mutex);
 
-      return (const glsl_type *) entry->data;
+      return result;
    }
 
    assert(!row_major);
@@ -997,13 +999,14 @@ glsl_type::get_array_instance(const glsl_type *base,
                                       (void *) t);
    }
 
-   assert(((glsl_type *) entry->data)->base_type == GLSL_TYPE_ARRAY);
-   assert(((glsl_type *) entry->data)->length == array_size);
-   assert(((glsl_type *) entry->data)->fields.array == base);
+   const glsl_type *result = (const glsl_type *) entry->data;
+   assert(result->base_type == GLSL_TYPE_ARRAY);
+   assert(result->length == array_size);
+   assert(result->fields.array == base);
 
    mtx_unlock(&glsl_type::hash_mutex);
 
-   return (glsl_type *) entry->data;
+   return result;
 }
 
 
@@ -1148,13 +1151,14 @@ glsl_type::get_record_instance(const glsl_struct_field *fields,
       entry = _mesa_hash_table_insert(record_types, t, (void *) t);
    }
 
-   assert(((glsl_type *) entry->data)->base_type == GLSL_TYPE_STRUCT);
-   assert(((glsl_type *) entry->data)->length == num_fields);
-   assert(strcmp(((glsl_type *) entry->data)->name, name) == 0);
+   const glsl_type *result = (const glsl_type *) entry->data;
+   assert(result->base_type == GLSL_TYPE_STRUCT);
+   assert(result->length == num_fields);
+   assert(strcmp(result->name, name) == 0);
 
    mtx_unlock(&glsl_type::hash_mutex);
 
-   return (glsl_type *) entry->data;
+   return result;
 }
 
 
@@ -1183,13 +1187,14 @@ glsl_type::get_interface_instance(const glsl_struct_field *fields,
       entry = _mesa_hash_table_insert(interface_types, t, (void *) t);
    }
 
-   assert(((glsl_type *) entry->data)->base_type == GLSL_TYPE_INTERFACE);
-   assert(((glsl_type *) entry->data)->length == num_fields);
-   assert(strcmp(((glsl_type *) entry->data)->name, block_name) == 0);
+   const glsl_type *result = (const glsl_type *) entry->data;
+   assert(result->base_type == GLSL_TYPE_INTERFACE);
+   assert(result->length == num_fields);
+   assert(strcmp(result->name, block_name) == 0);
 
    mtx_unlock(&glsl_type::hash_mutex);
 
-   return (glsl_type *) entry->data;
+   return result;
 }
 
 const glsl_type *
@@ -1212,12 +1217,13 @@ glsl_type::get_subroutine_instance(const char *subroutine_name)
       entry = _mesa_hash_table_insert(subroutine_types, t, (void *) t);
    }
 
-   assert(((glsl_type *) entry->data)->base_type == GLSL_TYPE_SUBROUTINE);
-   assert(strcmp(((glsl_type *) entry->data)->name, subroutine_name) == 0);
+   const glsl_type *result = (const glsl_type *) entry->data;
+   assert(result->base_type == GLSL_TYPE_SUBROUTINE);
+   assert(strcmp(result->name, subroutine_name) == 0);
 
    mtx_unlock(&glsl_type::hash_mutex);
 
-   return (glsl_type *) entry->data;
+   return result;
 }
 
 

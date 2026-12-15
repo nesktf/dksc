@@ -1,3 +1,4 @@
+/* dksc: modified from upstream UAM/Mesa; see third_party/uam/README.dksc.md. */
 /*
  * Copyright 2011 Christoph Bumiller
  *
@@ -590,6 +591,12 @@ void Instruction::init()
    predSrc = -1;
    flagsDef = -1;
    flagsSrc = -1;
+
+   /* dksc: SchedDataCalculatorGM107 inspects the scheduling word of an
+    * instruction in a following basic block before that block has been
+    * visited.  Leaving this word uninitialized made the generated binary
+    * depend on previous heap contents. */
+   sched = 0;
 }
 
 Instruction::Instruction()
