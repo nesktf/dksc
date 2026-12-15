@@ -68,8 +68,10 @@ DkscResult DiagnosticCollector::make_diagnostics(DkscDiagnostics* out) const {
       break;
     }
 
-    msg.copy(static_cast<char*>(msg_ptr), msg.size());
-    data[i].message = static_cast<char*>(msg_ptr);
+    char* message = static_cast<char*>(msg_ptr);
+    msg.copy(message, msg.size());
+    message[msg.size()] = '\0';
+    data[i].message = message;
     data[i].severity = severity;
     diag->count++;
   }
