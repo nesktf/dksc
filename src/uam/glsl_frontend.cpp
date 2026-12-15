@@ -1,4 +1,3 @@
-/* dksc: modified from upstream UAM/Mesa; see third_party/uam/README.dksc.md. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

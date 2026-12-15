@@ -1,6 +1,5 @@
 #pragma once
 
-/* dksc: modified from upstream UAM/Mesa; see third_party/uam/README.dksc.md. */
 
 /*
  * Minimal C11-style mutex facility used by the shader compiler.

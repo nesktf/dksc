@@ -1,4 +1,3 @@
-/* dksc: modified from upstream UAM/Mesa; see third_party/uam/README.dksc.md. */
 /*
  * Copyright (C) 2005-2007  Brian Paul   All Rights Reserved.
  * Copyright (C) 2008  VMware, Inc.   All Rights Reserved.

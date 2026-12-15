@@ -1,4 +1,3 @@
-/* dksc: modified from upstream UAM/Mesa; see third_party/uam/README.dksc.md. */
 /*
  * Copyright © 2009 Intel Corporation
  *
