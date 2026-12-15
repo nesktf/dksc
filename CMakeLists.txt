@@ -5,6 +5,7 @@ project(dksc VERSION 0.1.0 LANGUAGES C CXX)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(DKSC_BUILD_SHARED "Build dksc as a shared library" OFF)
+option(DKSC_BUILD_TESTS "Build dksc tests" ON)
 
 set(DKSC_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src")
 set(DKSC_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/include")
@@ -76,4 +77,9 @@ if(DKSC_BUILD_SHARED)
     VERSION ${PROJECT_VERSION}
     SOVERSION ${PROJECT_VERSION_MAJOR}
   )
+endif()
+
+if(DKSC_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(test)
 endif()
