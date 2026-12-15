@@ -37,8 +37,8 @@ target_include_directories(${PROJECT_NAME}
     "$<BUILD_INTERFACE:${DKSC_INCLUDE_DIR}>"
     "$<INSTALL_INTERFACE:include>"
   PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/mesa-imported"
-    "${CMAKE_CURRENT_SOURCE_DIR}/uam/"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/mesa-imported"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/uam/"
 )
 
 add_dependencies(${PROJECT_NAME} uam_mesa_c uam_mesa_cxx)
