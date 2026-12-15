@@ -117,7 +117,7 @@ if(DKSC_INSTALL)
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/dksc
   )
 
-  install(FILES third_party/uam/LICENSE
+  install(FILES LICENSE
     DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/dksc
   )
 endif()
