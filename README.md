@@ -12,25 +12,25 @@ Shader compilation is separated in different compiler "sessions", you can alloca
 compiler objects and even use them across multiple threads.
 
 ```c
-  DkscCompilerMaker maker;
-  dkscCompilerMakerDefaults(&maker);
+DkscCompilerMaker maker;
+dkscCompilerMakerDefaults(&maker);
 
-  DkscCompiler compiler;
-  dkscCompilerCreate(&maker, &compiler);
+DkscCompiler compiler;
+dkscCompilerCreate(&maker, &compiler);
 
-  DkscCompileRequest request;
-  dkscCompileRequestDefaults(&request);
-  request.stage = DkscStage_Vertex;
-  request.source = shader_source;
-  request.sourceSize = strlen(shader_source);
+DkscCompileRequest request;
+dkscCompileRequestDefaults(&request);
+request.stage = DkscStage_Vertex;
+request.source = shader_source;
+request.sourceSize = strlen(shader_source);
 
-  DkscShader shader;
-  DkscDiagnostics diagnostics;
-  dkscCompile(compiler, &request, &shader, &diagnostics);
+DkscShader shader;
+DkscDiagnostics diagnostics;
+dkscCompile(compiler, &request, &shader, &diagnostics);
 ```
 
 The library also has some basic reflection capabilities. See the
-[example homebrew](./example/main.cpp) for more usage details. 
+[example homebrew](./example/source/main.cpp) for more usage details. 
 
 ## Using the image with deko3d
 
